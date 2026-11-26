@@ -7,8 +7,28 @@ import cv2
 
 
 class Image:
-    def __init__(self, data: np.ndarray, name: str):
-        pass
+    """
+    A class to abstract possible Image wanted manipulations
+
+    Methods
+    -------
+    get_data(path)
+        Put in the setted variable a matrix that represents the
+        image in the given Path
+
+    save(img, path)
+        By receiving the wanted matrix image you want to save and the
+        Path it should be store, saves the img.
+
+    plot(img)
+        By receiving the wanted matrix image you want to plot,
+        Display in the monitor after be called
+
+
+    compare(img_one, img_two)
+        By receiving the two wanted matrix image you want to compare,
+        it shows both side to side for visual analysis
+    """
 
     @classmethod
     def get_data(cls, path: Union[str, Path]) -> np.ndarray:
@@ -24,6 +44,9 @@ class Image:
     @classmethod
     def save(cls, img: np.ndarray, path: Union[str, Path]) -> None:
         cv2.imwrite(path, img)
+
+        # TODO: Colocar verificação de extensão que a imagem está sendo salva.
+        # Exemplo: Vai ser em .jpeg? .png? .bmp? .raw?
 
     @classmethod
     def plot(cls, img: np.ndarray):
@@ -43,3 +66,6 @@ class Image:
         ax["img_two"].axis("off")
 
         plt.show()
+
+        # TODO Colocar flags para possibilitar dois tipos de comparação:
+        # Apenas visual e com dados matemáticos (PSNR e SSIM).
