@@ -4,18 +4,36 @@ import math
 
 
 class Avaliate:
-    def __init__(self) -> None:
-        pass
+    """
+    Classe que contém métodos para cálculo de parâmetros matemáticos
+    para comparação e avaliação de imagens filtradas.
+
+    Métodos
+    -------
+    psnr(src_img, proc_img, img_shape)
+        Retorna o parâmetro psnr entre uma imagem original (source)
+        e uma processada (proc).
+    """
 
     @classmethod
     def psnr(
         cls, src_img: np.ndarray, proc_img: np.ndarray, img_shape: Tuple[int, int]
     ):
         """
-        args:
-            ref_img: original image (uint8)
-            proc_img: processed image (uint8)
-            img_shape: image's dimentions
+        Argumentos
+        ----------
+            src_img : np.ndarray
+                A imagem original (a qual se busca alcançar pela
+                filtragem)
+            proc_img : np.ndarray
+                A imagem resultante da ruidosa submetida aos filtros.
+            img_shape : Tupla de inteiros
+                Forma da imagem.
+
+        Retornos
+        --------
+            psnr_val : float
+                O score psrn calculado.
         """
 
         def mse(src_img: np.ndarray, p_img: np.ndarray, img_s: Tuple[int, int]):
