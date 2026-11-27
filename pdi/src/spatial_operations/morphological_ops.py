@@ -1,7 +1,7 @@
 from pdi.src.core.morphology.struct_element import StructElement
 from pdi.src.core.morphology.binary import BinaryMorphology
 from numba import jit
-from typing import List, Tuple
+from typing import List
 import numpy as np
 
 
@@ -9,11 +9,12 @@ class MorphologicalOps:
     def __init__(self) -> None:
         pass
 
+    @jit(nopython=True)
     @classmethod
     def opening(
         cls,
         img_matrix: np.ndarray,
-        img_shape: Tuple[int, int],
+        img_shape,
         struct_element: StructElement,
     ) -> np.ndarray:
         erosion_matrix = BinaryMorphology.erosion(img_matrix, img_shape, struct_element)
@@ -24,11 +25,12 @@ class MorphologicalOps:
 
         return dilation_matrix
 
+    @jit(nopython=True)
     @classmethod
     def closing(
         cls,
         img_matrix: np.ndarray,
-        img_shape: Tuple[int, int],
+        img_shape,
         struct_element: StructElement,
     ) -> np.ndarray:
         dilation_matrix = BinaryMorphology.dilatation(
@@ -41,11 +43,12 @@ class MorphologicalOps:
 
         return erosion_matrix
 
+    @jit(nopython=True)
     @classmethod
     def boudary_extraction(
         cls,
         img_matrix: np.ndarray,
-        img_shape: Tuple[int, int],
+        img_shape,
         struct_element: StructElement,
     ) -> np.ndarray:
         erosion_matrix = BinaryMorphology.erosion(img_matrix, img_shape, struct_element)
@@ -54,12 +57,12 @@ class MorphologicalOps:
 
         return boundary_matrix
 
-    @classmethod
     @jit(nopython=True)
+    @classmethod
     def hole_filling(
         cls,
         img_matrix: np.ndarray,
-        img_shape: Tuple[int, int],
+        img_shape,
         struct_element: StructElement,
     ) -> np.ndarray:
         not_img = 255 - img_matrix
@@ -88,11 +91,12 @@ class MorphologicalOps:
         hole_filed = np.bitwise_or(holes, img_matrix)
         return hole_filed
 
+    @jit(nopython=True)
     @classmethod
     def connected_components_extraction(
         cls,
         img_matrix: np.ndarray,
-        img_shape: Tuple[int, int],
+        img_shape,
         struct_element: StructElement,
     ):
         remaining = img_matrix.copy()
@@ -136,11 +140,12 @@ class MorphologicalOps:
 
         return components
 
+    @jit(nopython=True)
     @classmethod
     def convex_hull(
         cls,
         img_matrix: np.ndarray,
-        img_shape: Tuple[int, int],
+        img_shape,
         struct_elements: List[StructElement],
     ):
         result_matrix = img_matrix.copy()
@@ -165,92 +170,100 @@ class MorphologicalOps:
 
         return result_matrix
 
+    @jit(nopython=True)
+    @classmethod
+    def tining(
+        cls,
+        img_matrix: np.ndarray,
+        img_shape,
+        struct_elements: List[StructElement],
+    ):
+        result_matrix = img_matrix.copy()
 
-@classmethod
-def tining(
-    cls,
-    img_matrix: np.ndarray,
-    img_shape: Tuple[int, int],
-    struct_elements: List[StructElement],
-):
-    result_matrix = img_matrix.copy()
+        while True:
+            result_prev = result_matrix.copy()
 
-    while True:
-        result_prev = result_matrix.copy()
+            for SE in struct_elements:
+                hitormiss = BinaryMorphology.hit_or_miss_simplified(
+                    result_matrix, img_shape, SE
+                )
+                result_matrix = np.logical_and(result_matrix, ~hitormiss).astype(
+                    np.uint8
+                )
 
+            if np.array_equal(result_matrix, result_prev):
+                break
+
+        return result_matrix
+
+    @jit(nopython=True)
+    @classmethod
+    def skeleton(
+        cls,
+        img_matrix: np.ndarray,
+        img_shape,
+        struct_elements: List[StructElement],
+    ):
+        result_matrix = img_matrix.copy()
+        skeleton = np.zeros_like(img_matrix)
+
+        while True:
+            result_prev = result_matrix.copy()
+
+            for SE in struct_elements:
+                hitormiss = BinaryMorphology.hit_or_miss_simplified(
+                    result_matrix, img_shape, SE
+                )
+                result_matrix = np.logical_and(result_matrix, ~hitormiss).astype(
+                    np.uint8
+                )
+
+            # acumula os pixels removidos do esqueleto
+            skeleton = np.logical_or(skeleton, result_prev - result_matrix).astype(
+                np.uint8
+            )
+
+            if np.array_equal(result_matrix, result_prev):
+                break
+
+        return skeleton
+
+    @jit(nopython=True)
+    @classmethod
+    def pruning(
+        cls,
+        img_matrix: np.ndarray,
+        img_shape,
+        struct_elements: List[StructElement],
+        iterations: int = 3,
+    ):
+        result_matrix = img_matrix.copy()
+
+        # Removendo partes parasitas com afinamento
+        for _ in range(iterations):
+            for SE in struct_elements:
+                hitormiss = BinaryMorphology.hit_or_miss_simplified(
+                    result_matrix, img_shape, SE
+                )
+                result_matrix = np.logical_and(result_matrix, ~hitormiss).astype(
+                    np.uint8
+                )
+
+        # Recuperando "endpoints" que foram removidos
+        endpoints = np.zeros_like(img_shape)
         for SE in struct_elements:
             hitormiss = BinaryMorphology.hit_or_miss_simplified(
                 result_matrix, img_shape, SE
             )
-            result_matrix = np.logical_and(result_matrix, ~hitormiss).astype(np.uint8)
+            endpoints = np.logical_or(endpoints, hitormiss).astype(np.uint8)
+            # Dilatando "endpoints" e realizando a intersecção com a imagem original para reconectar
 
-        if np.array_equal(result_matrix, result_prev):
-            break
-
-    return result_matrix
-
-
-@classmethod
-def skeleton(
-    cls,
-    img_matrix: np.ndarray,
-    img_shape: Tuple[int, int],
-    struct_elements: List[StructElement],
-):
-    result_matrix = img_matrix.copy()
-    skeleton = np.zeros_like(img_matrix)
-
-    while True:
-        result_prev = result_matrix.copy()
-
-        for SE in struct_elements:
-            hitormiss = BinaryMorphology.hit_or_miss_simplified(
-                result_matrix, img_shape, SE
+        for _ in range(iterations):
+            endpoints = BinaryMorphology.dilatation(
+                endpoints, img_shape, struct_elements[0]
             )
-            result_matrix = np.logical_and(result_matrix, ~hitormiss).astype(np.uint8)
+            endpoints = np.logical_and(endpoints, img_matrix).astype(np.uint8)
 
-        # acumula os pixels removidos do esqueleto
-        skeleton = np.logical_or(skeleton, result_prev - result_matrix).astype(np.uint8)
+        result_matrix = np.logical_or(result_matrix, endpoints).astype(np.uint8)
 
-        if np.array_equal(result_matrix, result_prev):
-            break
-
-    return skeleton
-
-
-@classmethod
-def pruning(
-    cls,
-    img_matrix: np.ndarray,
-    img_shape: Tuple[int, int],
-    struct_elements: List[StructElement],
-    iterations: int = 3,
-):
-    result_matrix = img_matrix.copy()
-
-    # Removendo partes parasitas com afinamento
-    for _ in range(iterations):
-        for SE in struct_elements:
-            hitormiss = BinaryMorphology.hit_or_miss_simplified(
-                result_matrix, img_shape, SE
-            )
-            result_matrix = np.logical_and(result_matrix, ~hitormiss).astype(np.uint8)
-
-    # Recuperando "endpoints" que foram removidos
-    endpoints = np.zeros_like(img_shape)
-    for SE in struct_elements:
-        hitormiss = BinaryMorphology.hit_or_miss_simplified(
-            result_matrix, img_shape, SE
-        )
-        endpoints = np.logical_or(endpoints, hitormiss).astype(np.uint8)
-    # Dilatando "endpoints" e realizando a intersecção com a imagem original para reconectar
-
-    for _ in range(iterations):
-        endpoints = BinaryMorphology.dilatation(
-            endpoints, img_shape, struct_elements[0]
-        )
-        endpoints = np.logical_and(endpoints, img_matrix).astype(np.uint8)
-
-    result_matrix = np.logical_or(result_matrix, endpoints).astype(np.uint8)
-
-    return result_matrix
+        return result_matrix
