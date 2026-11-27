@@ -3,6 +3,62 @@ import numpy as np
 
 
 class Mask:
+    """
+    Classe para abstrair a construção, manipulação, deslocamento
+    e uso dos kernels.
+
+    Parâmetros
+    ----------
+    array
+        Matriz que representa o kernel.
+    mt
+        "Mask_Type" ou o tipo da mascara instanciada.
+    mn
+        "mask_neighboorhood" ou o tipo de vizinhança da mascara
+        instanciada.
+    h : int
+        A altura da mascara.
+    w : int
+        A largura da mascara.
+
+    Atributos
+    ---------
+    LOW_PASS : str
+        Identificador para filtro de passa-baixa
+    GAUSSIAN : str
+        Identificador para filtro gaussiano
+    LAPLASSIAN : str
+        Identificador para filtro Laplaciano
+    FOUR_NEIGHBOR : str
+        Identificador para mascaras com conectividade/vizinhança 4
+    EIGHT_NEIGHBOR : str
+        Identificador para mascaras com conectividade/vizinhança 8
+    shape : Tupla de inteiros
+        Dimensões (Altura, Largura) da mascara atual (Read Only)
+
+    Métodos
+    -------
+    any_shape(mask_type, mask_neighbor, height, width, weight)
+        Instancia um objeto do tipo "Mask" com qualquer forma.
+    from_type(mask_type, mask_neighbor, n)
+        Instancia um objeto do tipo "Mask" de acordo com o tipo
+        Passado via Identificador.
+    it_fits(center_i, center_j, img_t)
+        Verifica se o kernel atual "encaixa" na posição da imagem
+        passada por argumento.
+    dot_product(i, j, img_data,img_shape, float_type)
+        Realiza o produto escalar entre os valores do kerel e
+        os valores da região de interesse da imagem.
+    get_list(center_i, center_j, img_data)
+        Retorna uma lista com os níveis de intensidade da imagem
+        na região de interesse.
+    get_local_variance(i, j, img_data, img_shape, local_avarage)
+        Retorna a variância dos níveis de intensidade da imagem na
+        região de interesse.
+    flip(mask)
+        Retorna uma cópia transposta da matriz (kernel) atual.
+    """
+
     LOW_PASS = "low_pass"
     GAUSSIAN = "gaussian"
     LAPLASSIAN = "laplassian"
@@ -29,6 +85,28 @@ class Mask:
         width: int = -1,
         weight: float = 0,
     ) -> Self:
+        """
+        Retorna um objeto do tipo mascara com qualquer formato e
+        peso.
+
+        Parâmetros
+        ----------
+            mask_type
+                Define o tipo da mascara.
+            mask_neighboor
+                Define o tipo de conectividade (Padrão `None`).
+            height : int
+                Define a altura da mascara.
+            width : int
+                Define a largura da mascara.
+            weight : float
+                Define o peso da mascara.
+
+        Retornos
+        --------
+            Um objeto do tipo "Mask".
+        """
+
         if height < 0 or width < 0:
             raise ValueError("height and width values should be greater than 0")
 
@@ -38,6 +116,24 @@ class Mask:
 
     @classmethod
     def from_type(cls, mask_type, mask_neighbor, n: int = 3) -> Self:
+        """
+        Instancia um objeto do tipo "Mask" a partir de um tipo
+        definido.
+
+        Parâmetros
+        ----------
+            mask_type
+                Define o tipo da mascara.
+            mask_neighboor
+                Define a conectividade da mascara.
+            n : int
+                Define a altura e largura da mascara (Padrão = 3).
+
+        Retornos
+        --------
+            Uma instancia do tipo "Mask" definida pelo seu tipo.
+        """
+
         if mask_type is None:
             raise ValueError("mask type should be specified")
 
@@ -95,6 +191,28 @@ class Mask:
         raise ValueError(f"Unknown mask type: {mask_type}")
 
     def it_fits(self, center_i: int, center_j: int, img_t: Tuple[int, int]) -> bool:
+        """
+        Verifica se a mascara cabe no pixel processado atualmente
+        da imagem.
+
+        Parâmetros
+        ----------
+            center_i : int
+                A linha de referência da imagem para a mascara
+                operar.
+            center_j : int
+                A coluna de referência da imagem para a mascara
+                operar.
+            img_t : Tupla de inteiros
+                A forma da imagem.
+
+        Retornos
+        --------
+            booleano
+                True caso a imagem caiba na região de interesse e
+                False, caso contrário.
+        """
+
         img_h, img_w = img_t
         mask_h, mask_w = self.shape  # ou self.height, self.width
 
@@ -119,6 +237,33 @@ class Mask:
         img_shape: Tuple[int, int],
         float_type: bool = False,
     ):
+        """
+        Calcula o produto escalar entre a mascara e a região
+        de interesse da imagem.
+
+        Parâmetros
+        ----------
+            i : int
+                Linha da imagem de referência para a mascara operar.
+            j : int
+                Coluna da imagem de referência para a mascara operar.
+            img_data : np.ndarray
+                Matriz com os níveis de intensidades da imagem.
+            img_shape : Tupla de inteiros
+                Forma da imagem.
+            float_type : bool
+                Retorna o resultado como float caso True (padrão = False)
+
+        Retornos
+        --------
+            img[i][j] : int
+                Nível de intensidade original da imagem daquele
+                pixel caso a mascara não encaixe.
+
+            val : int ou float
+                Novo nível de intensidade calculado pelo produto
+                escalar.
+        """
 
         # Calcula o deslocamento (offset) do centro
         h_half = self.height // 2
@@ -140,6 +285,25 @@ class Mask:
         return img_data[i][j]
 
     def get_list(self, center_i: int, center_j: int, img_data: np.ndarray) -> List:
+        """
+        Extrai os valores da vizinhança da imagem centrada em uma posição como lista.
+
+        Parâmetros
+        ----------
+        center_i : int
+            Linha central na matriz da imagem.
+        center_j : int
+            Coluna central na matriz da imagem.
+        img_data : numpy.ndarray
+            Matriz que representa os dados da imagem.
+
+        Retornos
+        --------
+        flat_roi : List
+            lista com os níveis de intensidade da imagem que o
+            kernel cobre.
+        """
+
         mask_h, mask_w = self.shape
         flat_roi = []
 
@@ -160,6 +324,29 @@ class Mask:
         img_shape: Tuple[int, int],
         local_avarage: float,
     ):
+        """
+        Calcula a variância local (região de interesse)
+
+        Parâmetros
+        ----------
+            i : int
+                Linha central na matriz da imagem.
+            j : int
+                Coluna central na matriz da imagem.
+            img_data : np.ndarray
+                Matriz com os níveis de intensidade da imagem.
+            img_shape : Tupla de inteiros
+                Forma da matriz da imagem.
+            local_avarage : float
+                Média local (região de intenresse).
+
+        Retornos
+        --------
+            variance : float
+                Variância local da região de interesse atual da
+                imagem.
+        """
+
         if self.mask_type != self.LOW_PASS:
             raise ValueError(
                 "The mask type should be a low_pass for calculate the avarege"
@@ -173,6 +360,20 @@ class Mask:
 
     @classmethod
     def flip(cls, mask: Self) -> Self:
+        """
+        Transpoẽ a mascara passa por parâmetro.
+
+        Parâmetros
+        ----------
+        mask : Mask
+            Mascara que se deseja ser transposta.
+
+        Retornos
+        --------
+        flip_mask : Mask
+            Mascara transposta
+        """
+
         mask_h, mask_w = mask.shape
         array = np.zeros((mask_h, mask_w))
         for i in range(mask_h):

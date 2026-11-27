@@ -8,30 +8,43 @@ import cv2
 
 class Image:
     """
-    A class to abstract possible Image wanted manipulations
+    Classe para abstrair possíveis manipulações desejadas em imagens.
 
-    Methods
+    Métodos
     -------
     get_data(path)
-        Put in the setted variable a matrix that represents the
-        image in the given Path
+        Retorna uma matriz que representa a
+        imagem no caminho (path) informado.
 
     save(img, path)
-        By receiving the wanted matrix image you want to save and the
-        Path it should be store, saves the img.
+        Salva a imagem a partir do caminho (path) passado
+        como argumento, salvando a imagem em disco.
 
     plot(img)
-        By receiving the wanted matrix image you want to plot,
-        Display in the monitor after be called
-
+        Recebe a matriz da imagem a ser exibida e a mostra no monitor
+        quando o método é chamado.
 
     compare(img_one, img_two)
-        By receiving the two wanted matrix image you want to compare,
-        it shows both side to side for visual analysis
+        Recebe as duas matrizes de imagem a serem comparadas e exibe
+        ambas lado a lado para análise visual.
     """
 
     @classmethod
     def get_data(cls, path: Union[str, Path]) -> np.ndarray:
+        """
+        Método que, a partir de um caminho (path), carrega a matriz
+        da imagem em uma variável.
+
+        Argumentos:
+            path: str ou Path
+                Aponta para a imagem de interesse.
+
+        Retorna:
+            np.ndarray: matriz com os níveis de intensidade da imagem
+            em escala de cinza.
+        """
+
+        # Fallback para possíveis erros de caminho
         try:
             img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
             arr = np.asarray(img)
@@ -43,19 +56,76 @@ class Image:
 
     @classmethod
     def save(cls, img: np.ndarray, path: Union[str, Path]) -> None:
-        cv2.imwrite(path, img)
+        """
+        Salva uma imagem da matriz passada em disco.
+
+        Argumentos:
+            img: np.ndarray
+                Um np.ndarray que contém os níveis de intensidade
+                de cada pixel da imagem.
+
+            path: str ou Path
+                String ou objeto path que aponta para o local
+                onde a imagem deve ser salva
+
+        Retorna:
+            Nada
+        """
+
+        try:
+            cv2.imwrite(path, img)
+        except Exception as e:
+            raise IOError(f"Diretório inexistente ou caminho incorreto {e}")
 
         # TODO: Colocar verificação de extensão que a imagem está sendo salva.
         # Exemplo: Vai ser em .jpeg? .png? .bmp? .raw?
 
     @classmethod
     def plot(cls, img: np.ndarray):
-        plt.imshow(img, cmap="gray")
-        plt.show()
+        """
+        Exibe uma imagem por um pop-up quando chamado.
+
+        Argumentos:
+            img: np.ndarray
+                A matriz que contém os níveis de intensidade
+                da imagem
+
+        Retorna:
+            nada
+        """
+        try:
+            plt.imshow(img, cmap="gray")
+            plt.show()
+        except Exception as e:
+            raise IOError(f"Não foi possível exibir a imagem {e}")
 
     @classmethod
     def compare(cls, img_one: np.ndarray, img_two: np.ndarray):
-        fig, ax = plt.subplot_mosaic([["img_one", "img_two"]], figsize=(7, 3.5))
+        """
+        Exibe duas imagens em um mosaico para permitir comparação
+        visual.
+
+        Argumentos:
+            img_one: np.ndarray
+                matriz que contém os níveis de intensidade da
+                primeira imagem.
+
+            img_two: np.ndarray
+                matriz que contém os níveis de intensidade da
+                segunda imagem.
+
+        Retorna:
+            nada
+        """
+
+        # Criação dos objetos referente a matplotlib para manipulação
+        # da plotagem.
+        try:
+            fig, ax = plt.subplot_mosaic([["img_one", "img_two"]], figsize=(7, 3.5))
+        except Exception as e:
+            raise ImportError(
+                f"Verifique se as dependências estão corretamente instaladas {e}"
+            )
 
         ax["img_one"].imshow(img_one, cmap="gray")
         ax["img_one"].set_title("img_one")
@@ -65,7 +135,12 @@ class Image:
         ax["img_two"].set_title("img_two")
         ax["img_two"].axis("off")
 
-        plt.show()
+        try:
+            plt.show()
+        except Exception as e:
+            raise IOError(
+                f"Não foi possível exibir o mosaico. Verifique se as imagens são válidas {e}"
+            )
 
         # TODO Colocar flags para possibilitar dois tipos de comparação:
         # Apenas visual e com dados matemáticos (PSNR e SSIM).

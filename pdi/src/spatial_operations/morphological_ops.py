@@ -1,5 +1,6 @@
 from pdi.src.core.morphology.struct_element import StructElement
 from pdi.src.core.morphology.binary import BinaryMorphology
+from numba import jit
 from typing import List, Tuple
 import numpy as np
 
@@ -54,6 +55,7 @@ class MorphologicalOps:
         return boundary_matrix
 
     @classmethod
+    @jit(nopython=True)
     def hole_filling(
         cls,
         img_matrix: np.ndarray,
