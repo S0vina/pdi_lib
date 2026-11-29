@@ -1,3 +1,7 @@
 numpy
 opencv-python
 matplotlib
+scipy
+colorama
+icc_rt
+
