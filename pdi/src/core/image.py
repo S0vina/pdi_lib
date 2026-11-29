@@ -1,9 +1,9 @@
 from pathlib import Path
 from typing import Union
-from matplotlib import cm
 import numpy as np
 import matplotlib.pyplot as plt
 import cv2
+
 
 class Image:
     """
