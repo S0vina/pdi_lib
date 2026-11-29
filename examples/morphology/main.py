@@ -1,5 +1,3 @@
-from matplotlib.pyplot import fill, plot
-
 from pdi import Image
 from pdi import StructElement
 from pdi import IntensityTransforms
@@ -16,7 +14,7 @@ if __name__ == "__main__":
 
     kernel = StructElement.from_type(StructElement.SQUARE, 3)
 
-    dilatation_img = Morphology.dilatation(bw_img, kernel)
+    dilatation_img = Morphology.dilation(bw_img, kernel)
 
     print("=== Dilated Image ===")
     Image.plot(dilatation_img)
@@ -47,7 +45,7 @@ if __name__ == "__main__":
     # print("=== Convex Hull ===")
     # Image.plot(convex_img)
 
-    filling_img = MorphologicalOps.hole_filling(bw_img)
+    filling_img = MorphologicalOps.hole_filling(bw_img, kernel)
 
     print("=== Hole Filling ===")
     Image.plot(filling_img)
