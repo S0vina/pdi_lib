@@ -11,3 +11,5 @@
 *.egg-info/
 build/
 dist/
+
+.vscode
