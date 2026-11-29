@@ -47,7 +47,7 @@ if __name__ == "__main__":
     # print("=== Convex Hull ===")
     # Image.plot(convex_img)
 
-    filling_img = MorphologicalOps.hole_filling(bw_img, kernel)
+    filling_img = MorphologicalOps.hole_filling(bw_img)
 
     print("=== Hole Filling ===")
     Image.plot(filling_img)

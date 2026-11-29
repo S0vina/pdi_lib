@@ -1,6 +1,6 @@
 from pdi.src.core.morphology.struct_element import StructElement
 from pdi.src.core.morphology.morphology import Morphology
-from numba import jit
+from numba import njit
 from typing import List, Tuple
 import numpy as np
 
@@ -11,7 +11,6 @@ class MorphologicalOps:
     Todas delegam para Morphology (erosion/dilation via min/max).
     """
 
-    @jit(nopython=True)
     @classmethod
     def opening(
         cls,
@@ -21,7 +20,6 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, struct_element)
         return Morphology.dilation(eroded, struct_element)
 
-    @jit(nopython=True)
     @classmethod
     def closing(
         cls,
@@ -31,7 +29,6 @@ class MorphologicalOps:
         dilated = Morphology.dilation(img_matrix, struct_element)
         return Morphology.erosion(dilated, struct_element)
 
-    @jit(nopython=True)
     @classmethod
     def boudary_extraction(
         cls,
@@ -41,7 +38,6 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, struct_element)
         return img_matrix - eroded
 
-    @jit(nopython=True)
     @classmethod
     def hole_filling(
         cls,
@@ -66,7 +62,6 @@ class MorphologicalOps:
         holes = not_img - x_matrix
         return np.bitwise_or(holes, img_matrix)
 
-    @jit(nopython=True)
     @classmethod
     def connected_components_extraction(
         cls,
@@ -107,7 +102,6 @@ class MorphologicalOps:
 
         return components
 
-    @jit(nopython=True)
     @classmethod
     def convex_hull(
         cls,
