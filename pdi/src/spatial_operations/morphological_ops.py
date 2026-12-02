@@ -5,12 +5,23 @@ from typing import List, Tuple
 import numpy as np
 
 
+@njit(cache=True)
+def _find_next_seed_core(remaining: np.ndarray) -> tuple[int, int]:
+    img_h, img_w = remaining.shape
+    for i in range(img_h):
+        for j in range(img_w):
+            if remaining[i, j] == 255:
+                return i, j
+    return -1, -1
+
+
 class MorphologicalOps:
     """
     Operações morfológicas de alto nível para imagens binárias {0, 255}.
     Todas delegam para Morphology (erosion/dilation via min/max).
     """
 
+    # já otimizada pelas alterações no core
     @classmethod
     def opening(
         cls,
@@ -20,6 +31,7 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, struct_element)
         return Morphology.dilation(eroded, struct_element)
 
+    # já otimizada pelas alterações no core
     @classmethod
     def closing(
         cls,
@@ -29,6 +41,7 @@ class MorphologicalOps:
         dilated = Morphology.dilation(img_matrix, struct_element)
         return Morphology.erosion(dilated, struct_element)
 
+    # já otimizada pelas alterações no core
     @classmethod
     def boudary_extraction(
         cls,
@@ -38,6 +51,7 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, struct_element)
         return img_matrix - eroded
 
+    # já otimizada pelas alterações no core
     @classmethod
     def hole_filling(
         cls,
@@ -62,42 +76,40 @@ class MorphologicalOps:
         holes = not_img - x_matrix
         return np.bitwise_or(holes, img_matrix)
 
+    # Está o mais otimizada o possível para as escolhas atuais
+    # de projeto. Funciona muito bem com imagens pequenas e com
+    # poucos detalhes, mas muito mal em imagens complexas.
+    # Acho que cabe deixar documentado para o usuário selecionar
+    # com cuidado quais imagens usar nos filtros mais pesados.
     @classmethod
     def connected_components_extraction(
         cls,
-        img_matrix: np.ndarray,
+        img: np.ndarray,
         struct_element: StructElement,
     ) -> List[Tuple[int, np.ndarray]]:
-        remaining = img_matrix.copy()
-        components = []
+        """Extrai componentes conexos (valor 255) usando dilatação condicional."""
+        remaining = np.ascontiguousarray((img > 0).astype(np.uint8) * 255)
+        components: List[Tuple[int, np.ndarray]] = []
         label = 1
-        img_h, img_w = img_matrix.shape
+        # se_arr = struct_element.array
 
         while True:
-            seed = None
-            for i in range(img_h):
-                for j in range(img_w):
-                    if remaining[i][j] == 255:
-                        seed = (i, j)
-                        break
-                if seed:
-                    break
-
-            if seed is None:
+            seed_r, seed_c = _find_next_seed_core(remaining)
+            if seed_r < 0:
                 break
 
-            D = np.zeros_like(img_matrix)
-            D[seed] = 255
+            component = np.zeros_like(remaining)
+            component[seed_r, seed_c] = 255
 
             while True:
-                D_prev = D.copy()
-                dilated = Morphology.dilation(D, struct_element)
-                D = np.bitwise_and(dilated, remaining)
-                if np.array_equal(D, D_prev):
+                prev_component = component
+                dilated = Morphology.dilation(component, struct_element)
+                component = np.bitwise_and(dilated, remaining)
+                if np.array_equal(component, prev_component):
                     break
 
-            components.append((label, D))
-            remaining = np.bitwise_and(remaining, ~D)
+            components.append((label, component))
+            remaining = np.bitwise_and(remaining, np.bitwise_not(component))
             label += 1
 
         return components
@@ -174,6 +186,7 @@ class MorphologicalOps:
 
         return skel
 
+    # já otimizada pelas alterações no core
     @classmethod
     def pruning(
         cls,
@@ -201,6 +214,7 @@ class MorphologicalOps:
 
     # --- Operações grayscale (também funcionam para binária) ---
 
+    # já otimizada pelas alterações no core
     @classmethod
     def morphological_gradient(
         cls,
@@ -211,6 +225,7 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, kernel)
         return dilated.astype(np.int16) - eroded.astype(np.int16)
 
+    # já otimizada pelas alterações no core
     @classmethod
     def top_hat_transform(
         cls,
@@ -221,6 +236,7 @@ class MorphologicalOps:
         opening = cls.opening(img_matrix, kernel)
         return img_matrix - opening
 
+    # já otimizada pelas alterações no core
     @classmethod
     def bottom_hat_transform(
         cls,
@@ -231,6 +247,7 @@ class MorphologicalOps:
         closing = cls.closing(img_matrix, kernel)
         return closing - img_matrix
 
+    # já otimizada pelas alterações no core
     @classmethod
     def granulometry(
         cls,
@@ -245,6 +262,7 @@ class MorphologicalOps:
             curve.append((reference_sum - current_sum) / reference_sum * 100)
         return curve
 
+    # já otimizada pelas alterações no core
     @classmethod
     def alternate_sequential_filter(
         cls,

@@ -5,7 +5,7 @@ from pdi import Morphology
 from pdi import MorphologicalOps
 
 if __name__ == "__main__":
-    src_img = Image.get_data("../../assets/buracos.png")
+    src_img = Image.get_data("../../assets/niki_lauda.jpg")
 
     bw_img = IntensityTransforms.threshold(src_img, src_img.shape)
 
