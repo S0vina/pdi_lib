@@ -1,10 +1,4 @@
-from .core import (
-    Image,
-    Mask,
-    StructElement,
-    Morphology,
-    Avaliate,
-)
+from .core import Image, Mask, StructElement, Morphology, Avaliate, MorphStep
 from .histogram import Histogram, Equalizer
 from .point_operations import IntensityTransforms
 from .spatial_operations import (

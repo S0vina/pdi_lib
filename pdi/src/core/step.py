@@ -42,3 +42,9 @@ class MorphStep:
 
     # Com essa classe inteira montada, temos tudo necessário para
     # Uma exibição por iteração
+
+    class FilterStep:
+        pass
+
+    class ReconstructorStep:
+        pass
