@@ -1,5 +1,3 @@
-from matplotlib.pyplot import fill, plot
-
 from pdi import Image
 from pdi import StructElement
 from pdi import IntensityTransforms
@@ -7,7 +5,7 @@ from pdi import Morphology
 from pdi import MorphologicalOps
 
 if __name__ == "__main__":
-    src_img = Image.get_data("../../assets/buracos.png")
+    src_img = Image.get_data("../../assets/niki_lauda.jpg")
 
     bw_img = IntensityTransforms.threshold(src_img, src_img.shape)
 
@@ -16,7 +14,7 @@ if __name__ == "__main__":
 
     kernel = StructElement.from_type(StructElement.SQUARE, 3)
 
-    dilatation_img = Morphology.dilatation(bw_img, kernel)
+    dilatation_img = Morphology.dilation(bw_img, kernel)
 
     print("=== Dilated Image ===")
     Image.plot(dilatation_img)
@@ -26,15 +24,15 @@ if __name__ == "__main__":
     print("=== erosão ===")
     Image.compare(bw_img, erosion_img)
 
-    # open_img = MorphologicalOps.opening(bw_img, kernel)
+    open_img = MorphologicalOps.opening(bw_img, kernel)
 
-    # print("=== opening ===")
-    # Image.plot(open_img)
+    print("=== opening ===")
+    Image.plot(open_img)
 
-    # close_img = MorphologicalOps.closing(bw_img, kernel)
+    close_img = MorphologicalOps.closing(bw_img, kernel)
 
-    # print("=== Closing ===")
-    # Image.plot(close_img)
+    print("=== Closing ===")
+    Image.plot(close_img)
 
     boundary_img = MorphologicalOps.boudary_extraction(bw_img, kernel)
 
@@ -52,9 +50,13 @@ if __name__ == "__main__":
     print("=== Hole Filling ===")
     Image.plot(filling_img)
 
-    # components = MorphologicalOps.connected_components_extraction(
-    #    bw_img, kernel
-    # )
+    components = MorphologicalOps.connected_components_extraction(bw_img, kernel)
 
-    # print("=== Connected Components ===")
-    # print(components)
+    print("=== Connected Components ===")
+    for c in components:
+        Image.plot(c[1])
+
+    # prunning_img = MorphologicalOps.pruning(bw_img, #lista de kernels)
+
+    # print("=== pruning ===")
+    # Image.plot(prunning_img)

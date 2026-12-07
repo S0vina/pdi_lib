@@ -11,4 +11,5 @@ from .src import (
     MorphologicalOps,
     MorphologicalReconstructors,
     Avaliate,
+    MorphStep,
 )

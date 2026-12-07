@@ -43,9 +43,10 @@ class Image:
             em escala de cinza.
         """
 
+        p = Path("~/Imagens/lena_gray.bmp").expanduser()
         # Fallback para possíveis erros de caminho
         try:
-            img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+            img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
             arr = np.asarray(img)
 
             return arr
