@@ -1,6 +1,5 @@
 from pdi.src.core.morphology.struct_element import StructElement
 from pdi.src.core.morphology.morphology import Morphology
-from numba import jit
 from typing import List, Tuple
 import numpy as np
 
@@ -11,7 +10,6 @@ class MorphologicalOps:
     Todas delegam para Morphology (erosion/dilation via min/max).
     """
 
-    @jit(nopython=True)
     @classmethod
     def opening(
         cls,
@@ -21,7 +19,6 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, struct_element)
         return Morphology.dilation(eroded, struct_element)
 
-    @jit(nopython=True)
     @classmethod
     def closing(
         cls,
@@ -31,7 +28,6 @@ class MorphologicalOps:
         dilated = Morphology.dilation(img_matrix, struct_element)
         return Morphology.erosion(dilated, struct_element)
 
-    @jit(nopython=True)
     @classmethod
     def boudary_extraction(
         cls,
@@ -41,7 +37,6 @@ class MorphologicalOps:
         eroded = Morphology.erosion(img_matrix, struct_element)
         return img_matrix - eroded
 
-    @jit(nopython=True)
     @classmethod
     def hole_filling(
         cls,
@@ -51,9 +46,9 @@ class MorphologicalOps:
         not_img = 255 - img_matrix
 
         x_matrix = np.zeros_like(img_matrix)
-        x_matrix[0, :] = not_img[0, :]
+        x_matrix[0, :]  = not_img[0, :]
         x_matrix[-1, :] = not_img[-1, :]
-        x_matrix[:, 0] = not_img[:, 0]
+        x_matrix[:, 0]  = not_img[:, 0]
         x_matrix[:, -1] = not_img[:, -1]
 
         while True:
@@ -66,7 +61,6 @@ class MorphologicalOps:
         holes = not_img - x_matrix
         return np.bitwise_or(holes, img_matrix)
 
-    @jit(nopython=True)
     @classmethod
     def connected_components_extraction(
         cls,
@@ -107,13 +101,9 @@ class MorphologicalOps:
 
         return components
 
-    @jit(nopython=True)
     @classmethod
-    def convex_hull(
-        cls,
-        img_matrix: np.ndarray,
-        struct_elements: List[StructElement],
-    ) -> np.ndarray:
+    def convex_hull(cls, img_matrix: np.ndarray) -> np.ndarray:
+        struct_elements = StructElement.convexhull_sequence()
         result_matrix = img_matrix.copy()
 
         while True:
@@ -124,7 +114,7 @@ class MorphologicalOps:
 
                 while True:
                     D_prev = D.copy()
-                    hormiss = Morphology.hit_or_miss_simplified(D, SE)
+                    hormiss = Morphology.hit_or_miss_full(D, SE)
                     D = np.bitwise_or(hormiss, D)
                     if np.array_equal(D, D_prev):
                         break
@@ -140,71 +130,73 @@ class MorphologicalOps:
     def thinning(
         cls,
         img_matrix: np.ndarray,
-        struct_elements: List[StructElement],
+        max_iterations: int = None,
     ) -> np.ndarray:
+        struct_elements = StructElement.thinning_sequence()
         result_matrix = img_matrix.copy()
+        iteration = 0
 
         while True:
             result_prev = result_matrix.copy()
 
-            for SE in struct_elements:
-                hitormiss = Morphology.hit_or_miss_simplified(result_matrix, SE)
+            for es in struct_elements:
+                hitormiss = Morphology.hit_or_miss_full(result_matrix, es)
                 result_matrix = np.bitwise_and(result_matrix, ~hitormiss)
 
+            iteration += 1
             if np.array_equal(result_matrix, result_prev):
+                break
+            if max_iterations is not None and iteration >= max_iterations:
                 break
 
         return result_matrix
 
     @classmethod
-    def skeleton(
-        cls,
-        img_matrix: np.ndarray,
-        struct_elements: List[StructElement],
-    ) -> np.ndarray:
-        result_matrix = img_matrix.copy()
-        skel = np.zeros_like(img_matrix)
+    def skeleton(cls, img_matrix: np.ndarray) -> np.ndarray:
+        matrix_erode = img_matrix.copy()
+        Union_Sk = np.zeros_like(img_matrix)
+        kernel = StructElement.from_type(StructElement.SQUARE, 3)
+        components = []
 
-        while True:
-            result_prev = result_matrix.copy()
+        while np.any(matrix_erode > 0):
+            opened = cls.opening(matrix_erode, kernel)
+            Sk_A = np.bitwise_and(matrix_erode, ~opened)
+            components.append(Sk_A)
+            Union_Sk = np.bitwise_or(Union_Sk, Sk_A)
+            matrix_erode = Morphology.erosion(matrix_erode, kernel)
 
-            for SE in struct_elements:
-                hitormiss = Morphology.hit_or_miss_simplified(result_matrix, SE)
-                result_matrix = np.bitwise_and(result_matrix, ~hitormiss)
+        return {
+            "skeleton": Union_Sk,
+            "components": components,
+        }
 
-            diff = np.bitwise_and(result_prev, ~result_matrix)
-            skel = np.bitwise_or(skel, diff)
-
-            if np.array_equal(result_matrix, result_prev):
-                break
-
-        return skel
 
     @classmethod
     def pruning(
         cls,
         img_matrix: np.ndarray,
-        struct_elements: List[StructElement],
         iterations: int = 3,
     ) -> np.ndarray:
-        result_matrix = img_matrix.copy()
+        H = StructElement.from_type(StructElement.SQUARE, 3)
 
-        for _ in range(iterations):
-            for SE in struct_elements:
-                hitormiss = Morphology.hit_or_miss_simplified(result_matrix, SE)
-                result_matrix = np.bitwise_and(result_matrix, ~hitormiss)
+        # X1: afinamento limitado a N iterações
+        result_matrix = cls.thinning(img_matrix, max_iterations=iterations)
 
+        # X2: endpoints que sobraram em X1
+        struct_elements = StructElement.pruning_sequence()
         endpoints = np.zeros_like(img_matrix)
         for SE in struct_elements:
-            hitormiss = Morphology.hit_or_miss_simplified(result_matrix, SE)
+            hitormiss = Morphology.hit_or_miss_full(result_matrix, SE)
             endpoints = np.bitwise_or(endpoints, hitormiss)
 
+        # X3: reconecta endpoints ao objeto original
         for _ in range(iterations):
-            endpoints = Morphology.dilation(endpoints, struct_elements[0])
+            endpoints = Morphology.dilation(endpoints, H)
             endpoints = np.bitwise_and(endpoints, img_matrix)
 
+        # X4: une esqueleto podado com endpoints reconectados
         return np.bitwise_or(result_matrix, endpoints)
-
+    
     # --- Operações grayscale (também funcionam para binária) ---
 
     @classmethod
@@ -214,7 +206,7 @@ class MorphologicalOps:
         kernel: StructElement,
     ) -> np.ndarray:
         dilated = Morphology.dilation(img_matrix, kernel)
-        eroded = Morphology.erosion(img_matrix, kernel)
+        eroded  = Morphology.erosion(img_matrix, kernel)
         return dilated.astype(np.int16) - eroded.astype(np.int16)
 
     @classmethod

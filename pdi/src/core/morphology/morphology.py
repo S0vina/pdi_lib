@@ -64,56 +64,66 @@ class Morphology:
         return result
 
     @classmethod
-    def hit_or_miss(
-        cls, 
-        img_matrix: np.ndarray, 
-        struct_elements: List[StructElement]
-        ) -> np.ndarray:
-        """
-        Detecta padrões exatos com dois SEs disjuntos.
-        Entrada e saída em {0, 255}.
-        """
-        if len(struct_elements) != 2:
-            raise ValueError(
-                f"hit_or_miss requires exactly 2 structuring elements, got {len(struct_elements)}"
-            )
-
-        kernel_one, kernel_two = struct_elements
-
-        if np.any(np.logical_and(kernel_one.array, kernel_two.array)):
-            raise ValueError("B1 and B2 must be disjoint structuring elements")
-
-        img_bin = (img_matrix > 0).astype(np.uint8)
-        not_img  = (1 - img_bin).astype(np.uint8)
-
-        first_match  = cls.erosion(img_bin * 255, kernel_one)
-        second_match = cls.erosion(not_img * 255, kernel_two)
-
-        result = np.bitwise_and(
-            (first_match > 0).astype(np.uint8),
-            (second_match > 0).astype(np.uint8),
-        )
-        return (result * 255).astype(np.uint8)
-
-    @classmethod
-    def hit_or_miss_simplified(
+    def hit_or_miss_complete(
         cls,
         img_matrix: np.ndarray,
-        struct_element: StructElement,
-        ) -> np.ndarray:
-        """
-        Hit-or-miss com SE único — complemento gerado automaticamente.
-        Entrada e saída em {0, 255}.
-        """
+        D: np.ndarray,
+        W: np.ndarray,
+    ) -> dict:
+        # valida que D está contido em W
+        if np.any((D == 1) & (W == 0)):
+            raise ValueError("D must be contained in W — every 1 in D must be 1 in W")
+
+        # valida que W e D são {0, 1}
+        if not np.all(np.isin(D, [0, 1])) or not np.all(np.isin(W, [0, 1])):
+            raise ValueError("D and W must contain only 0 and 1")
+
+        # monta B1 e B2
+        b1_array = (D == 1)                           # onde testar objeto
+        b2_array = ((W - D) == 1)                     # fundo local = W - D
+        kh, kw = D.shape
+        b1 = StructElement(b1_array, None, None, kh, kw)
+        b2 = StructElement(b2_array, None, None, kh, kw)
+
+        # estados intermediários
         img_bin = (img_matrix > 0).astype(np.uint8)
-        not_img  = (1 - img_bin).astype(np.uint8)
+        not_img = (1 - img_bin).astype(np.uint8)
 
-        kernel_two_data = (1 - struct_element.array.astype(np.uint8)).astype(bool)
-        kh, kw = struct_element.shape
-        kernel_two = StructElement(kernel_two_data, None, None, kh, kw)
+        erosion_D  = cls.erosion(img_bin * 255, b1)   # A⊖D
+        erosion_WD = cls.erosion(not_img * 255, b2)   # Aᶜ⊖(W-D)
 
-        first_match  = cls.erosion(img_bin * 255, struct_element)
-        second_match = cls.erosion(not_img * 255, kernel_two)
+        result = np.bitwise_and(
+            (erosion_D  > 0).astype(np.uint8),
+            (erosion_WD > 0).astype(np.uint8),
+        ) * 255
+
+        return {
+            "A":          img_matrix,
+            "erosion_D":  erosion_D,
+            "erosion_WD": erosion_WD,
+            "result":     result.astype(np.uint8),
+        }
+
+    @classmethod
+    def hit_or_miss_full(
+        cls,
+        img_matrix: np.ndarray,
+        es: np.ndarray,
+    ) -> np.ndarray:
+        # valida que es contém apenas -1, 0 e 1
+        if not np.all(np.isin(es, [-1, 0, 1])):
+            raise ValueError("es must contain only -1, 0 and 1")
+
+        # separa B1 e B2 internamente
+        kh, kw = es.shape
+        b1 = StructElement((es == 1), None, None, kh, kw)
+        b2 = StructElement((es == 0), None, None, kh, kw)
+
+        img_bin = (img_matrix > 0).astype(np.uint8)
+        not_img = (1 - img_bin).astype(np.uint8)
+
+        first_match  = cls.erosion(img_bin * 255, b1)
+        second_match = cls.erosion(not_img * 255, b2)
 
         result = np.bitwise_and(
             (first_match > 0).astype(np.uint8),

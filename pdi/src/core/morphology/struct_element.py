@@ -34,6 +34,55 @@ class StructElement(Mask):
         return [cls.from_type(mask_type, n) for n in range(1, max_n + 1, 2)]
 
     @classmethod
+    def thinning_sequence(cls) -> List[tuple]:
+        base1 = np.array([[ 0,  0,  0],
+                          [-1,  1, -1],
+                          [ 1,  1,  1]], dtype=np.int8)
+
+        base2 = np.array([[-1,  0,  0],
+                          [ 1,  1,  0],
+                          [ 1,  1, -1]], dtype=np.int8)
+
+        sequence = []
+        for k in range(4):
+            for base in[base1, base2]:
+                rotated = np.rot90(base, k=-k)  # horário
+                sequence.append((rotated))
+
+        return sequence
+
+    @classmethod
+    def convexhull_sequence(cls) -> List[tuple]:
+        base = np.array([[ 1, -1, -1],
+                         [ 1,  0, -1],
+                         [ 1, -1, -1]], dtype=np.int8)
+
+        sequence = []
+        for k in range(4):
+            rotated = np.rot90(base, k=-k)
+            sequence.append(rotated)
+
+        return sequence
+
+    @classmethod
+    def pruning_sequence(cls):
+        b1 = np.array([[-1,  0,  0],
+                       [ 1,  1,  0],
+                       [-1,  0,  0]], dtype=np.int8)
+
+        b2 = np.array([[ 1,  0,  0],
+                       [ 0,  1,  0],
+                       [ 0,  0,  0]], dtype=np.int8)
+
+        sequence = []
+        for k in range(4):
+            for base in[b1, b2]:
+                rotated = np.rot90(base, k=-k)
+                sequence.append(rotated)
+
+        return sequence
+
+    @classmethod
     def from_type(cls, mask_type, n: int = 3):
         if n % 2 != 1:
             raise ValueError("a pair mask is not implemented in this lib")
