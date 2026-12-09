@@ -1,7 +1,8 @@
-from typing import List
+from typing import List, Generator
 from numba import njit
 import numpy as np
 from .struct_element import StructElement
+from ..step import MorphStep, StageKind
 
 
 # njit significa que nenhuma referência será feita a python.
@@ -82,6 +83,126 @@ class Morphology:
         out = np.zeros_like(img)
         out = _dilatation_core(img, kernel.array, out)
         return out
+
+    @classmethod
+    def erosion_steps(cls, img: np.ndarray, kernel: StructElement) -> Generator:
+        """Erosão pixel a pixel — yield por pixel processado.
+        Stages: POSITION → FIT_CHECK → WRITE."""
+        img_h, img_w = img.shape
+        kh, kw = kernel.shape
+        half_h, half_w = kh // 2, kw // 2
+        out = np.zeros_like(img)
+
+        for i in range(img_h):
+            for j in range(img_w):
+                # extrai ROI com zero-padding
+                roi = []
+                min_val = 255
+                for ki in range(kh):
+                    for kj in range(kw):
+                        r = i + ki - half_h
+                        c = j + kj - half_w
+                        pval = int(img[r][c]) if 0 <= r < img_h and 0 <= c < img_w else 0
+                        roi.append(pval)
+                        if kernel.array[ki][kj] and pval < min_val:
+                            min_val = pval
+
+                # SE se posicionou
+                yield MorphStep(
+                    stage=StageKind.POSITION,
+                    position=(i, j),
+                    current_output=out.copy(),
+                    se_array=kernel.array,
+                    label=f"SE em ({i},{j})",
+                )
+
+                # verifica se encaixou (min == 255 para binária, qualquer valor para gray)
+                fit = min_val > 0
+                yield MorphStep(
+                    stage=StageKind.FIT_CHECK,
+                    position=(i, j),
+                    current_output=out.copy(),
+                    neighborhood=roi,
+                    se_array=kernel.array,
+                    decision=fit,
+                    label=f"Fit check ({i},{j}) → {fit} | min={min_val}",
+                )
+
+                out[i][j] = min_val
+
+                # pixel escrito
+                yield MorphStep(
+                    stage=StageKind.WRITE,
+                    position=(i, j),
+                    current_output=out.copy(),
+                    se_array=kernel.array,
+                    label=f"Write ({i},{j}) ← {min_val}",
+                )
+
+        yield MorphStep(
+            stage=StageKind.COMPLETE,
+            position=(-1, -1),
+            current_output=out.copy(),
+            label="Erosão completa",
+        )
+
+    @classmethod
+    def dilation_steps(cls, img: np.ndarray, kernel: StructElement) -> Generator:
+        """Dilatação pixel a pixel — yield por pixel processado.
+        Stages: POSITION → FIT_CHECK → WRITE."""
+        img_h, img_w = img.shape
+        kh, kw = kernel.shape
+        half_h, half_w = kh // 2, kw // 2
+        out = np.zeros_like(img)
+
+        for i in range(img_h):
+            for j in range(img_w):
+                roi = []
+                max_val = 0
+                for ki in range(kh):
+                    for kj in range(kw):
+                        r = i + (half_h - ki)
+                        c = j + (half_w - kj)
+                        pval = int(img[r][c]) if 0 <= r < img_h and 0 <= c < img_w else 0
+                        roi.append(pval)
+                        if kernel.array[ki][kj] and pval > max_val:
+                            max_val = pval
+
+                yield MorphStep(
+                    stage=StageKind.POSITION,
+                    position=(i, j),
+                    current_output=out.copy(),
+                    se_array=kernel.array,
+                    label=f"SE em ({i},{j})",
+                )
+
+                hit = max_val > 0
+                yield MorphStep(
+                    stage=StageKind.HIT_CHECK,
+                    position=(i, j),
+                    current_output=out.copy(),
+                    neighborhood=roi,
+                    se_array=kernel.array,
+                    decision=hit,
+                    label=f"Hit check ({i},{j}) → {hit} | max={max_val}",
+                )
+
+                out[i][j] = max_val
+
+                yield MorphStep(
+                    stage=StageKind.WRITE,
+                    position=(i, j),
+                    current_output=out.copy(),
+                    se_array=kernel.array,
+                    label=f"Write ({i},{j}) ← {max_val}",
+                )
+
+        yield MorphStep(
+            stage=StageKind.COMPLETE,
+            position=(-1, -1),
+            current_output=out.copy(),
+            label="Dilatação completa",
+        )
 
     @classmethod
     def hit_or_miss_complete(
