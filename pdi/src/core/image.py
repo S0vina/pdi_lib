@@ -43,16 +43,30 @@ class Image:
             em escala de cinza.
         """
 
-        p = Path("~/Imagens/lena_gray.bmp").expanduser()
-        # Fallback para possíveis erros de caminho
-        try:
-            img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
-            arr = np.asarray(img)
+        p = Path(path).expanduser().resolve()
+        if not p.exists():
+            raise IOError(f"Arquivo não encontrado: {p}")
 
-            return arr
+        img = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            raise IOError(f"cv2.imread não conseguiu ler a imagem: {p}")
 
-        except Exception as e:
-            raise IOError(f"The image opened on {path} has an issue: {e}")
+        return np.asarray(img)
+
+    @classmethod
+    def crop_to_max(cls, img: np.ndarray, max_size: int = 64) -> np.ndarray:
+        """
+        Redimensiona a imagem para que nenhum lado ultrapasse max_size pixels.
+        Mantém proporção. Sem interpolação — usa INTER_AREA para downsample.
+        Retorna a imagem inalterada se já for pequena o suficiente.
+        """
+        h, w = img.shape[:2]
+        if h <= max_size and w <= max_size:
+            return img
+        scale = max_size / max(h, w)
+        new_w = max(1, int(w * scale))
+        new_h = max(1, int(h * scale))
+        return cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
 
     @classmethod
     def save(cls, img: np.ndarray, path: Union[str, Path]) -> None:

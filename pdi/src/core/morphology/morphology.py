@@ -87,23 +87,24 @@ class Morphology:
     @classmethod
     def erosion_steps(cls, img: np.ndarray, kernel: StructElement) -> Generator:
         """Erosão pixel a pixel — yield por pixel processado.
-        Stages: POSITION → FIT_CHECK → WRITE."""
+        Stages: POSITION → FIT_CHECK → WRITE.
+        out começa como cópia da original: pixels não visitados mantêm valor original."""
         img_h, img_w = img.shape
         kh, kw = kernel.shape
         half_h, half_w = kh // 2, kw // 2
-        out = np.zeros_like(img)
+        out = img.copy()   # ← original visível enquanto o SE percorre
 
         for i in range(img_h):
             for j in range(img_w):
-                # extrai ROI com zero-padding
-                roi = []
+                # extrai ROI como ndarray 2D (kh x kw) com zero-padding
+                roi = np.zeros((kh, kw), dtype=np.uint8)
                 min_val = 255
                 for ki in range(kh):
                     for kj in range(kw):
                         r = i + ki - half_h
                         c = j + kj - half_w
                         pval = int(img[r][c]) if 0 <= r < img_h and 0 <= c < img_w else 0
-                        roi.append(pval)
+                        roi[ki, kj] = pval
                         if kernel.array[ki][kj] and pval < min_val:
                             min_val = pval
 
@@ -149,22 +150,24 @@ class Morphology:
     @classmethod
     def dilation_steps(cls, img: np.ndarray, kernel: StructElement) -> Generator:
         """Dilatação pixel a pixel — yield por pixel processado.
-        Stages: POSITION → FIT_CHECK → WRITE."""
+        Stages: POSITION → FIT_CHECK → WRITE.
+        out começa como cópia da original: pixels não visitados mantêm valor original."""
         img_h, img_w = img.shape
         kh, kw = kernel.shape
         half_h, half_w = kh // 2, kw // 2
-        out = np.zeros_like(img)
+        out = img.copy()   # ← original visível enquanto o SE percorre
 
         for i in range(img_h):
             for j in range(img_w):
-                roi = []
+                # extrai ROI como ndarray 2D (kh x kw) com zero-padding
+                roi = np.zeros((kh, kw), dtype=np.uint8)
                 max_val = 0
                 for ki in range(kh):
                     for kj in range(kw):
                         r = i + (half_h - ki)
                         c = j + (half_w - kj)
                         pval = int(img[r][c]) if 0 <= r < img_h and 0 <= c < img_w else 0
-                        roi.append(pval)
+                        roi[ki, kj] = pval
                         if kernel.array[ki][kj] and pval > max_val:
                             max_val = pval
 
@@ -304,3 +307,68 @@ class Morphology:
             "erosion_b2": erosion_b2,
             "result":     (result * 255).astype(np.uint8),
         }
+
+    @classmethod
+    def opening_steps(cls, img: np.ndarray, kernel: StructElement) -> Generator:
+        """
+        Abertura = erosão seguida de dilatação.
+        Emite todos os steps da erosão (marcados com label 'Opening — Erosão')
+        e depois todos os steps da dilatação (label 'Opening — Dilatação').
+        """
+        # --- fase 1: erosão ---
+        eroded = None
+        for step in cls.erosion_steps(img, kernel):
+            eroded = step.current_output
+            yield MorphStep(
+                stage=step.stage,
+                position=step.position,
+                current_output=step.current_output,
+                neighborhood=step.neighborhood,
+                se_array=step.se_array,
+                decision=step.decision,
+                label=f"Opening — Erosão | {step.label}",
+            )
+
+        # --- fase 2: dilatação sobre o resultado da erosão ---
+        for step in cls.dilation_steps(eroded, kernel):
+            yield MorphStep(
+                stage=step.stage,
+                position=step.position,
+                current_output=step.current_output,
+                neighborhood=step.neighborhood,
+                se_array=step.se_array,
+                decision=step.decision,
+                label=f"Opening — Dilatação | {step.label}",
+            )
+
+    @classmethod
+    def closing_steps(cls, img: np.ndarray, kernel: StructElement) -> Generator:
+        """
+        Fechamento = dilatação seguida de erosão.
+        Emite todos os steps da dilatação e depois da erosão.
+        """
+        # --- fase 1: dilatação ---
+        dilated = None
+        for step in cls.dilation_steps(img, kernel):
+            dilated = step.current_output
+            yield MorphStep(
+                stage=step.stage,
+                position=step.position,
+                current_output=step.current_output,
+                neighborhood=step.neighborhood,
+                se_array=step.se_array,
+                decision=step.decision,
+                label=f"Closing — Dilatação | {step.label}",
+            )
+
+        # --- fase 2: erosão sobre o resultado da dilatação ---
+        for step in cls.erosion_steps(dilated, kernel):
+            yield MorphStep(
+                stage=step.stage,
+                position=step.position,
+                current_output=step.current_output,
+                neighborhood=step.neighborhood,
+                se_array=step.se_array,
+                decision=step.decision,
+                label=f"Closing — Erosão | {step.label}",
+            )

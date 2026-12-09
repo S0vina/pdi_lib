@@ -9,7 +9,9 @@ from .src import (
     LinearSpatialFilter,
     NonLinearSpatialFilter,
     MorphologicalOps,
+    MorphologicalOpsSteps,
     MorphologicalReconstructors,
     Avaliate,
+    StageKind,
     MorphStep,
 )

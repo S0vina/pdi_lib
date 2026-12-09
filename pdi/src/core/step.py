@@ -22,8 +22,8 @@ class MorphStep:
     position: tuple[int, int]   # (linha, coluna) — (-1,-1) em ITERATION/PHASE/COMPLETE
     current_output: np.ndarray  # imagem de saída no momento do yield
 
-    # info da vizinhança — preenchido em FIT_CHECK e HIT_CHECK
-    neighborhood: list[int] = field(default_factory=list)
+    # info da vizinhança — ndarray 2D (kh x kw), preenchido em FIT_CHECK e HIT_CHECK
+    neighborhood: np.ndarray | None = None
 
     # array do elemento estruturante — read-only
     se_array: np.ndarray | None = None
